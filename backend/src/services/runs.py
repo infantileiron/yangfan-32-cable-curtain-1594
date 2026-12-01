@@ -22,22 +22,29 @@ def require(db, run_id):
     return run
 
 
+def validate_parameter(value):
+    control = PROFILE["parameter"]
+    if not control["min"] <= value <= control["max"]:
+        raise HTTPException(422, f"「{control['label']}」超出允许范围。")
+
+
 def list_runs():
     with Session() as db:
         return [run_view(run) for run in db.scalars(select(Run).order_by(Run.created_at.desc(), Run.id.desc()))]
 
 
-def submit(body, actor):
-    control = PROFILE["parameter"]
-    if not control["min"] <= body.parameter <= control["max"]:
-        raise HTTPException(422, f"「{control['label']}」超出允许范围。")
-    with Session.begin() as db:
-        datasets.require(db, body.dataset_id)
-        run = Run(dataset_id=body.dataset_id, label=body.label, parameter=body.parameter, actor=actor)
-        db.add(run)
-        db.flush()
-        record(db, actor, "run_queued", run.id)
-        response = run_view(run)
+def enqueue(db, source, actor, label=None):
+    run = Run(
+        dataset_id=source.dataset_id, label=(label or source.label)[:100],
+        parameter=source.parameter, actor=actor,
+    )
+    db.add(run)
+    db.flush()
+    record(db, actor, "run_queued", run.id)
+    return run
+
+
+def wake(run):
     try:
         with redis.pipeline() as commands:
             commands.lpush(WAKE_KEY, run.id)
@@ -45,4 +52,13 @@ def submit(body, actor):
             commands.execute()
     except RedisError:
         logger.warning("Redis wake signal failed for %s. Worker will poll the database.", run.id)
+
+
+def submit(body, actor):
+    validate_parameter(body.parameter)
+    with Session.begin() as db:
+        datasets.require(db, body.dataset_id)
+        run = enqueue(db, body, actor)
+        response = run_view(run)
+    wake(run)
     return response

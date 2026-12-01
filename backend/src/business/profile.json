@@ -5,12 +5,12 @@
   "workflow":"美术组交尺幅和目标垂量，台架工按过往的力计和垂尺读数逐幅试，遇到限力夹具就缩短试样跨距重挂。",
   "pain_points":["张力增加后的垂量下降先快后慢，线性外推会跳过低力可用档。","不同张力上限的台架共用试单，容易把不可操作的档位发给试条工。","只有目标垂量没有逐档停止口径，工人之间重测结果难比较。"],
   "upstream":"接收缩比标样的跨度、面密度、卷边、布种、实测张力与垂量及待调目标和台架限力。",
-  "downstream":"台架工按试调卡至多升到建议档，观察实测垂量进入目标带后停止；改跨与补曲线样件转美术组。",
+  "downstream":"台架工按试调卡至多升到建议档，逐档回报实测张力与垂量；实测垂量进入目标带即停并撤下该卡；改跨与补曲线样件转美术组。",
   "labels":{"datasets":"台架张力批","runs":"织幕预调单","results":"试调张力档","handoff":"试条试调卡","input":"布幕台架 CSV","action":"扫描张力半档"},
   "algorithm":"三次 B 样条变换、岭回归与张力档位反求",
-  "method":"对台架实测张力做 6 个等距节点的三次 B 样条展开，拼入跨度、布重、卷边与布种编码。以训练集标准化和 α=0.15 的岭回归估算垂量。独立留出比较相同条件下的线性张力基线，并取绝对残差 P90。待调扫描台架限值和训练范围内每 0.5 N 一档，取预测垂量上下各加 P90 后仍落入目标带的最小档位。",
+  "method":"对台架实测张力做 6 个等距节点的三次 B 样条展开，拼入跨度、布重、卷边与布种编码。以训练集标准化和 α=0.15 的岭回归估算垂量。独立留出比较相同条件下的线性张力基线，并取绝对残差 P90。待调扫描台架限值和训练范围内每 0.5 N 一档，取预测垂量上下各加 P90 后仍落入目标带的最小档位；上架后按每档实测读数修正该幅标样的预测，只给高于已试最高档且不超原卡上限的档位。",
   "seed_name":"缆幕_缩比挂样织条_2026-11-29.csv",
-  "scenario":["09:00 台架工导出缆幕_缩比挂样织条_2026-11-29.csv。","09:05 分析员核收 112 条训练、36 条留出、5 幅待调。","09:15 输入 2 mm 目标公差，提交试调计算。","09:20 检查留出误差与线性张力基线。","09:30 将背投厚幕转缩跨，折返长跨转补做标样曲线。","09:40 签发回廊细绢，在台架逐档测量直到垂量达标。"],
+  "scenario":["09:00 台架工导出缆幕_缩比挂样织条_2026-11-29.csv。","09:05 分析员核收 112 条训练、36 条留出、5 幅待调。","09:15 输入 2 mm 目标公差，提交试调计算。","09:20 检查留出误差与线性张力基线。","09:30 将背投厚幕转缩跨，折返长跨转补做标样曲线。","09:40 签发回廊细绢，台架工逐档测量，每档回报读数后再取下一档建议。"],
   "columns":[
     {"key":"sample_id","label":"台架标样编号","type":"text"},
     {"key":"split","label":"记录用途","type":"text","choices":["训练","留出","待调"]},
@@ -30,9 +30,18 @@
     {"key":"span_cm","label":"跨度（cm）"},{"key":"target_drop_mm","label":"目标垂量（mm）"},
     {"key":"acceptable_min_mm","label":"垂量下限"},{"key":"acceptable_max_mm","label":"垂量上限"},
     {"key":"rack_limit_n","label":"台架限力（N）"},{"key":"start_tension_n","label":"起试档（N）"},{"key":"trial_tension_n","label":"建议档（N）"},
-    {"key":"predicted_drop_mm","label":"预测垂量（mm）"},{"key":"decision","label":"试调决定"},{"key":"reason","label":"依据"}
+    {"key":"predicted_drop_mm","label":"预测垂量（mm）"},
+    {"key":"predicted_min_mm","label":"预测下限（mm）"},{"key":"predicted_max_mm","label":"预测上限（mm）"},
+    {"key":"highest_tried_n","label":"已试最高档（N）"},{"key":"readings_used","label":"参与修正读数"},
+    {"key":"correction_mm","label":"修正量（mm）"},
+    {"key":"decision","label":"试调决定"},{"key":"reason","label":"依据"}
   ],
   "chart":{"key":"target_drop_mm","label":"目标垂量（mm）"},
+  "reading_columns":[
+    {"key":"sample_id","label":"台架标样编号","type":"text"},
+    {"key":"tension_n","label":"实测张力（N）","type":"number","min":1,"max":25},
+    {"key":"measured_drop_mm","label":"垂尺垂量（mm）","type":"number","min":1,"max":120}
+  ],
   "verification":{"path":"/api/domain/curtain-trial/{run_id}","assertions":[
     {"sample_id":"LM-P01","key":"decision","value":"签发试调"},
     {"sample_id":"LM-P01","key":"trial_tension_n","min":9,"max":16},
@@ -40,5 +49,4 @@
     {"sample_id":"LM-P03","key":"reason","value":"跨度超训练覆盖"},
     {"sample_id":"LM-P04","key":"decision","value":"签发试调"},
     {"sample_id":"LM-P05","key":"reason","value":"台架上限低于最低标定张力"}
-  ]}
-}
+  ]}}
